@@ -113,7 +113,7 @@ export function exportToExcelWorkbook(data: RosterData): void {
       let totalHrs = 0;
       const cells = dates.map((d) => {
         const req = data.requests[`${st.id}_${d}`];
-        if (req) return req.type;
+        if (req) return req.urgent ? `${req.type} (URGENT)` : req.type;
         const code = data.assignments[`${st.id}_${d}`];
         if (code) {
           const sh = getShiftByCode(data.shifts, code);

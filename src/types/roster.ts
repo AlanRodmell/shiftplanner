@@ -13,9 +13,9 @@ export type FlexPattern =
 
 export type CompetencyCode = 'NIC' | 'IV' | 'ALS' | 'TRACH' | 'CATH';
 
-export type TabId = 'roster' | 'staff' | 'swaps' | 'requests' | 'shifts' | 'reports';
+export type TabId = 'roster' | 'staff' | 'swaps' | 'requests' | 'gaps' | 'shifts' | 'reports';
 
-export type WeekFilter = 'all' | '0' | '1' | '2' | '3';
+export type WeekFilter = 'all' | '0-1' | '2-3' | '0' | '1' | '2' | '3';
 
 export type RosterSort =
   | 'BAND_DESC'
@@ -58,6 +58,7 @@ export interface LeaveRequest {
   dateStr: string;
   type: LeaveCode;
   reason: string;
+  urgent?: boolean;
 }
 
 export interface BankShift {
@@ -96,6 +97,31 @@ export interface CoverageRules {
   perDay: Record<number, DayCoverageRule>;
 }
 
+export interface AcceptedGap {
+  gapKey: string;
+  acceptedAt: string;
+  note?: string;
+}
+
+export interface CoverageGapPeriod {
+  gapKey: string;
+  dateStr: string;
+  period: 'DAY' | 'NIGHT';
+  blockIdx: number;
+  weekIdx: number;
+  coreHave: number;
+  coreReq: number;
+  coreShortfall: number;
+  seniorHave: number;
+  seniorReq: number;
+  seniorShortfall: number;
+  bankShiftCode: string;
+  bankOpenCount: number;
+  accepted: boolean;
+  acceptedAt?: string;
+  acceptedNote?: string;
+}
+
 /** Synced domain state (persisted locally & per-record in Firestore). */
 export interface RosterData {
   horizonStartDate: string;
@@ -107,6 +133,7 @@ export interface RosterData {
   assignments: Record<string, string>;
   openBankShifts: BankShift[];
   swapHistory: SwapHistoryEntry[];
+  acceptedGaps?: Record<string, AcceptedGap>;
 }
 
 /** Strictly local UI preferences (never synced to Firestore). */
@@ -116,6 +143,7 @@ export interface LocalUiPrefs {
   weekFilter: WeekFilter;
   rosterSort: RosterSort;
   rosterBandFilter: string;
+  focusMode?: boolean;
 }
 
 export interface ShiftConflict {

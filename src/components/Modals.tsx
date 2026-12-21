@@ -1,4 +1,4 @@
-import { Cloud, LogOut, Sparkles, Upload, X } from 'lucide-react';
+import { Cloud, Flag, LogOut, Sparkles, Upload, X } from 'lucide-react';
 import { useState } from 'react';
 import { useRoster } from '../context/RosterContext';
 import {
@@ -85,10 +85,11 @@ export function CellAssignModal({
   dateStr: string;
   onClose: () => void;
 }) {
-  const { data, assignCell, clearCell, markCellSickAndBroadcast } = useRoster();
+  const { data, assignCell, clearCell, markCellSickAndBroadcast, toggleLeaveRequestUrgent } = useRoster();
   const st = data.staff.find((s) => s.id === staffId);
   if (!st) return null;
 
+  const existingReq = data.requests[`${st.id}_${dateStr}`];
   const prevDate = addDaysISO(dateStr, -1);
   const nextDate = addDaysISO(dateStr, 1);
   const prevCode = data.assignments[`${st.id}_${prevDate}`] ?? data.requests[`${st.id}_${prevDate}`]?.type ?? 'OFF';
@@ -132,6 +133,24 @@ export function CellAssignModal({
       <div className="muted-box" style={{ background: '#eff6ff', borderColor: '#bfdbfe', color: '#1e3a8a' }}>
         <strong>Flex agreement:</strong> {formatFlexShortSummary(st.flex)} (Max {st.flex.maxConsecutive} consec)
       </div>
+      {existingReq && (
+        <div
+          className={existingReq.urgent ? 'error-box' : 'warn-box'}
+          style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '8px 12px' }}
+        >
+          <span>
+            <strong>{existingReq.urgent ? 'URGENT (Red Request) — ' : ''}Logged {existingReq.type}:</strong>{' '}
+            {existingReq.reason}
+          </span>
+          <button
+            type="button"
+            className={`btn btn-sm ${existingReq.urgent ? '' : 'btn-danger'}`}
+            onClick={() => toggleLeaveRequestUrgent(st.id, dateStr)}
+          >
+            <Flag size={12} /> {existingReq.urgent ? 'Remove Urgent' : 'Flag Urgent'}
+          </button>
+        </div>
+      )}
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
         {data.shifts.map((sh) => {

@@ -82,10 +82,10 @@ export function SwapsBankTab() {
       <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div>
           <h2 className="panel-title">
-            <ArrowLeftRight size={16} /> Peer-to-Peer Shift Swap Validator
+            <ArrowLeftRight size={16} /> Swap a Shift
           </h2>
           <p className="panel-subtitle">
-            Pre-validates WTD rest, overlaps, flex agreements, leave, and locked blocks before swapping.
+            Checks rest breaks, overlaps, working patterns, leave, and locked blocks before swapping.
           </p>
         </div>
 
@@ -124,7 +124,7 @@ export function SwapsBankTab() {
         ) : preview.issues.length === 0 ? (
           <div className="ok-box">
             <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <ShieldCheck size={14} /> Swap Pre-Validated: 100% Collision &amp; WTD Compliant
+              <ShieldCheck size={14} /> Ready to swap — no clashes found
             </strong>
           </div>
         ) : (
@@ -146,7 +146,7 @@ export function SwapsBankTab() {
           disabled={!preview.ready}
           onClick={handleSwap}
         >
-          <ArrowLeftRight size={14} /> Execute Shift Swap
+          <ArrowLeftRight size={14} /> Swap Shifts
         </button>
 
         <div>
@@ -168,16 +168,16 @@ export function SwapsBankTab() {
       <section className="panel" style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
         <div className="panel-header" style={{ marginBottom: 0 }}>
           <div>
-            <h2 className="panel-title">Open NHSP / Bank Shifts</h2>
-            <p className="panel-subtitle">Broadcast sickness backfills or unfilled shortfall shifts.</p>
+            <h2 className="panel-title">Open Bank Shifts</h2>
+            <p className="panel-subtitle">Extra shifts waiting to be picked up.</p>
           </div>
           <button type="button" className="btn btn-primary btn-sm" onClick={scanBankShortfalls}>
-            <Search size={13} /> Scan Shortfalls
+            <Search size={13} /> Find Unfilled Shifts
           </button>
         </div>
 
         {data.openBankShifts.length === 0 ? (
-          <div className="muted-box">No open bank shifts. Click “Scan Shortfalls” to generate backfill shifts.</div>
+          <div className="muted-box">No open bank shifts right now.</div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 8, maxHeight: 500, overflowY: 'auto' }}>
             {data.openBankShifts.map((bs) => {

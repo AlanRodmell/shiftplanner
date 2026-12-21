@@ -9,6 +9,7 @@ import {
   IcsExportModal,
   StaffEditorModal,
 } from './components/Modals';
+import { CoverageGapsTab } from './components/CoverageGapsTab';
 import { ReportsTab } from './components/ReportsTab';
 import { RequestsTab } from './components/RequestsTab';
 import { RosterTab } from './components/RosterTab';
@@ -41,6 +42,9 @@ function AppShell() {
             onOpenAutoSchedule={() => setShowAutoModal(true)}
             onOpenCoverage={() => setShowCoverageModal(true)}
           />
+        )}
+        {uiPrefs.activeTab === 'gaps' && (
+          <CoverageGapsTab onOpenCell={(staffId, dateStr) => setCellCtx({ staffId, dateStr })} />
         )}
         {uiPrefs.activeTab === 'staff' && (
           <StaffTab onOpenStaffModal={(id) => setStaffModalId(id ?? null)} />

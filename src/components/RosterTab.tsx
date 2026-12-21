@@ -47,24 +47,11 @@ export function RosterTab({
         onOpenCoverage={onOpenCoverage}
       />
 
-      <div className="legend-bar" aria-label="Shift and leave legend">
-        {data.shifts.map((s) => (
-          <span key={s.code} className={`legend-chip shift-${s.color}`}>
-            <strong>{s.code}</strong> {s.name} ({s.start}–{s.end}, {s.hours}h)
-          </span>
-        ))}
-        {Object.values(LEAVE_TYPES).map((lt) => (
-          <span key={lt.code} className={`legend-chip ${lt.toneClass}`}>
-            <strong>{lt.code}</strong> {lt.name}
-          </span>
-        ))}
-      </div>
-
       <div className="roster-table-wrap">
         <table className="roster-table">
           <thead>
             <tr>
-              <th className="sticky-staff">Staff Member (Band / Skills)</th>
+              <th className="sticky-staff">Team member</th>
               {visibleDates.map((dStr) => {
                 const dt = parseISODate(dStr);
                 const dow = dt.getDay();
@@ -129,16 +116,18 @@ export function RosterTab({
                           {st.name}
                         </span>
                       </div>
-                      <div className="staff-meta-cell">
-                        <span>{st.weeklyHours}h/wk</span>
-                        <span>•</span>
-                        <span>{st.isCore ? 'Core' : 'Support'}</span>
-                        {st.competencies.map((sk) => (
-                          <span key={sk} className={`skill-chip ${COMPETENCY_META[sk]?.toneClass ?? ''}`}>
-                            {sk}
-                          </span>
-                        ))}
-                      </div>
+                      {!uiPrefs.focusMode && (
+                        <div className="staff-meta-cell">
+                          <span>{st.weeklyHours}h/wk</span>
+                          <span>•</span>
+                          <span>{st.isCore ? 'Core' : 'Support'}</span>
+                          {st.competencies.map((sk) => (
+                            <span key={sk} className={`skill-chip ${COMPETENCY_META[sk]?.toneClass ?? ''}`}>
+                              {sk}
+                            </span>
+                          ))}
+                        </div>
+                      )}
                     </td>
 
                     {cells.map((cell) => {
@@ -151,15 +140,17 @@ export function RosterTab({
                       };
 
                       if (cell.type === 'leave') {
+                        const isUrgent = Boolean(cell.req.urgent);
                         return (
                           <td key={cell.dStr}>
                             <button
                               type="button"
-                              className={`roster-cell-btn ${cell.lt.toneClass}`}
-                              title={`${cell.lt.name}: ${cell.req.reason}`}
+                              className={`roster-cell-btn ${cell.lt.toneClass} ${isUrgent ? 'is-urgent-request' : ''}`}
+                              title={`${isUrgent ? 'Urgent — ' : ''}${cell.lt.name}: ${cell.req.reason}`}
                               onClick={handleClick}
                             >
                               {cell.lt.code}
+                              {isUrgent && <span className="cell-badge error" title="Urgent request">!</span>}
                             </button>
                           </td>
                         );
@@ -224,7 +215,7 @@ export function RosterTab({
 
           <tfoot>
             <tr>
-              <td className="sticky-staff">Day Core (Target)</td>
+              <td className="sticky-staff">Day team</td>
               {dailyCoverages.map(({ dateStr, cov }) => (
                 <td
                   key={dateStr}
@@ -236,7 +227,7 @@ export function RosterTab({
               <td />
             </tr>
             <tr>
-              <td className="sticky-staff">Night Core (Target)</td>
+              <td className="sticky-staff">Night team</td>
               {dailyCoverages.map(({ dateStr, cov }) => (
                 <td
                   key={dateStr}

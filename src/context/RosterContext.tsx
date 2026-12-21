@@ -15,6 +15,7 @@ import {
   getNormalizedCoverageRules,
   getShiftByCode,
   runAutoSuggestWeeks,
+  scanCoverageGaps,
 } from '../lib/scheduler';
 import { createDefaultHospitalData } from '../lib/seed';
 import {
@@ -68,7 +69,15 @@ interface RosterContextValue {
   deleteStaff: (staffId: string) => void;
 
   // Requests mutations
-  addLeaveRequests: (staffId: string, startStr: string, endStr: string, type: LeaveCode, reason: string) => number;
+  addLeaveRequests: (
+    staffId: string,
+    startStr: string,
+    endStr: string,
+    type: LeaveCode,
+    reason: string,
+    urgent?: boolean
+  ) => number;
+  toggleLeaveRequestUrgent: (staffId: string, dateStr: string) => void;
   removeLeaveRequest: (staffId: string, dateStr: string) => void;
 
   // Shifts mutations
@@ -78,8 +87,14 @@ interface RosterContextValue {
   // Swaps & Bank mutations
   executeSwap: (staffAId: string, dateA: string, staffBId: string, dateB: string) => { ok: boolean; error?: string };
   scanBankShortfalls: () => number;
+  postBankShiftForGap: (dateStr: string, shiftCode: string, reason: string, count?: number) => number;
   claimBankShift: (bankId: string) => void;
   removeBankShift: (bankId: string) => void;
+
+  // Coverage Gap acceptance
+  acceptCoverageGap: (gapKey: string, note?: string) => void;
+  acceptAllCoverageGaps: (gapKeys: string[], note?: string) => void;
+  reopenCoverageGap: (gapKey: string) => void;
 
   // Backup & reset
   importBackupJson: (jsonText: string) => boolean;
@@ -390,10 +405,22 @@ export function RosterProvider({ children }: { children: ReactNode }) {
       if (Object.keys(upsert).length > 0 || del.length > 0) {
         pushPatchSafe({ assignmentsUpsert: upsert, assignmentsDelete: del });
       }
-      showToast(`Auto-scheduled ${shiftsAssignedCount} shifts`, 'success');
+      const nextData = { ...current, assignments };
+      const unresolvedGaps = scanCoverageGaps(nextData, startWeekIdx, endWeekIdx).filter(
+        (g) => !g.accepted
+      );
+      if (unresolvedGaps.length > 0) {
+        showToast(
+          `Auto-scheduled ${shiftsAssignedCount} shifts — ${unresolvedGaps.length} coverage gap(s) need attention.`,
+          'error'
+        );
+        updateUiPrefs({ activeTab: 'gaps' });
+      } else {
+        showToast(`Auto-scheduled ${shiftsAssignedCount} shifts — all coverage targets met!`, 'success');
+      }
       return shiftsAssignedCount;
     },
-    [pushPatchSafe, showToast]
+    [pushPatchSafe, showToast, updateUiPrefs]
   );
 
   const clearCurrentBlock = useCallback(() => {
@@ -461,7 +488,14 @@ export function RosterProvider({ children }: { children: ReactNode }) {
   );
 
   const addLeaveRequests = useCallback(
-    (staffId: string, startStr: string, endStr: string, type: LeaveCode, reason: string) => {
+    (
+      staffId: string,
+      startStr: string,
+      endStr: string,
+      type: LeaveCode,
+      reason: string,
+      urgent = false
+    ) => {
       const current = dataRef.current;
       const nextAssignments = { ...current.assignments };
       const nextRequests = { ...current.requests };
@@ -472,6 +506,7 @@ export function RosterProvider({ children }: { children: ReactNode }) {
       let curr = startStr;
       let count = 0;
       const cleanReason = reason.trim() || (type === 'SICK' ? 'Reported Sick' : 'Requested Leave');
+      const isUrgent = Boolean(urgent);
       while (curr <= endStr && count < 28) {
         const key = `${staffId}_${curr}`;
         const prevShift = nextAssignments[key];
@@ -479,7 +514,7 @@ export function RosterProvider({ children }: { children: ReactNode }) {
           delete nextAssignments[key];
           assignDel.push(key);
         }
-        const entry = { staffId, dateStr: curr, type, reason: cleanReason };
+        const entry = { staffId, dateStr: curr, type, reason: cleanReason, urgent: isUrgent };
         nextRequests[key] = entry;
         reqUpsert[key] = entry;
         if (type === 'SICK' && prevShift) {
@@ -506,8 +541,32 @@ export function RosterProvider({ children }: { children: ReactNode }) {
         assignmentsDelete: assignDel.length ? assignDel : undefined,
         bankUpsert: newBanks.length ? newBanks : undefined,
       });
-      showToast(`Added ${count} day(s) of ${type}`, 'success');
+      showToast(
+        isUrgent
+          ? `Added ${count} day(s) of ${type} (Urgent / Red Request)`
+          : `Added ${count} day(s) of ${type}`,
+        'success'
+      );
       return count;
+    },
+    [pushPatchSafe, showToast]
+  );
+
+  const toggleLeaveRequestUrgent = useCallback(
+    (staffId: string, dateStr: string) => {
+      const key = `${staffId}_${dateStr}`;
+      const existing = dataRef.current.requests[key];
+      if (!existing) return;
+      const updated = { ...existing, urgent: !existing.urgent };
+      setData((prev) => ({
+        ...prev,
+        requests: { ...prev.requests, [key]: updated },
+      }));
+      pushPatchSafe({ requestsUpsert: { [key]: updated } });
+      showToast(
+        updated.urgent ? 'Flagged request as Urgent (Red Request)' : 'Removed Urgent flag from request',
+        'info'
+      );
     },
     [pushPatchSafe, showToast]
   );
@@ -746,6 +805,91 @@ export function RosterProvider({ children }: { children: ReactNode }) {
     return addedBanks.length;
   }, [pushPatchSafe, showToast, uiPrefs.currentBlock]);
 
+  const postBankShiftForGap = useCallback(
+    (dateStr: string, shiftCode: string, reason: string, count = 1) => {
+      const current = dataRef.current;
+      const existingOpen = current.openBankShifts.filter(
+        (b) => b.dateStr === dateStr && !b.claimedByStaffId && b.shiftCode === shiftCode
+      ).length;
+      const needed = Math.max(0, count - existingOpen);
+      if (needed === 0) {
+        showToast('Bank shift(s) already posted for this period', 'info');
+        return 0;
+      }
+      const addedBanks: BankShift[] = [];
+      for (let i = 0; i < needed; i++) {
+        addedBanks.push({
+          id: `bank-gap-${dateStr}-${shiftCode}-${Date.now()}-${i}`,
+          dateStr,
+          shiftCode,
+          reason,
+          claimedByStaffId: null,
+        });
+      }
+      setData((prev) => ({
+        ...prev,
+        openBankShifts: [...addedBanks, ...prev.openBankShifts],
+      }));
+      pushPatchSafe({ bankUpsert: addedBanks });
+      showToast(`Posted ${needed} open bank shift(s) for ${dateStr}`, 'success');
+      return needed;
+    },
+    [pushPatchSafe, showToast]
+  );
+
+  const acceptCoverageGap = useCallback(
+    (gapKey: string, note?: string) => {
+      const acceptedAt = new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setData((prev) => ({
+        ...prev,
+        acceptedGaps: {
+          ...(prev.acceptedGaps ?? {}),
+          [gapKey]: { gapKey, acceptedAt, note: note?.trim() || undefined },
+        },
+      }));
+      showToast('Marked coverage gap as accepted as-is', 'info');
+    },
+    [showToast]
+  );
+
+  const acceptAllCoverageGaps = useCallback(
+    (gapKeys: string[], note?: string) => {
+      if (gapKeys.length === 0) return;
+      const acceptedAt = new Date().toLocaleDateString('en-GB', {
+        day: '2-digit',
+        month: 'short',
+        hour: '2-digit',
+        minute: '2-digit',
+      });
+      setData((prev) => {
+        const next = { ...(prev.acceptedGaps ?? {}) };
+        for (const k of gapKeys) {
+          next[k] = { gapKey: k, acceptedAt, note: note?.trim() || undefined };
+        }
+        return { ...prev, acceptedGaps: next };
+      });
+      showToast(`Accepted ${gapKeys.length} coverage gap(s) as-is`, 'info');
+    },
+    [showToast]
+  );
+
+  const reopenCoverageGap = useCallback(
+    (gapKey: string) => {
+      setData((prev) => {
+        const next = { ...(prev.acceptedGaps ?? {}) };
+        delete next[gapKey];
+        return { ...prev, acceptedGaps: next };
+      });
+      showToast('Reopened coverage gap', 'info');
+    },
+    [showToast]
+  );
+
   const claimBankShift = useCallback(
     (bankId: string) => {
       const current = dataRef.current;
@@ -830,13 +974,18 @@ export function RosterProvider({ children }: { children: ReactNode }) {
       saveStaff,
       deleteStaff,
       addLeaveRequests,
+      toggleLeaveRequestUrgent,
       removeLeaveRequest,
       saveShiftPattern,
       deleteShiftPattern,
       executeSwap,
       scanBankShortfalls,
+      postBankShiftForGap,
       claimBankShift,
       removeBankShift,
+      acceptCoverageGap,
+      acceptAllCoverageGaps,
+      reopenCoverageGap,
       importBackupJson,
       resetDemoLocal,
       connectFirebase,
@@ -868,13 +1017,18 @@ export function RosterProvider({ children }: { children: ReactNode }) {
       saveStaff,
       deleteStaff,
       addLeaveRequests,
+      toggleLeaveRequestUrgent,
       removeLeaveRequest,
       saveShiftPattern,
       deleteShiftPattern,
       executeSwap,
       scanBankShortfalls,
+      postBankShiftForGap,
       claimBankShift,
       removeBankShift,
+      acceptCoverageGap,
+      acceptAllCoverageGaps,
+      reopenCoverageGap,
       importBackupJson,
       resetDemoLocal,
       connectFirebase,

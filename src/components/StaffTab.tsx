@@ -20,9 +20,9 @@ export function StaffTab({ onOpenStaffModal }: StaffTabProps) {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="panel" style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 10 }}>
         <div>
-          <h2 className="panel-title">Ward Staff Directory &amp; Flex Agreements</h2>
+          <h2 className="panel-title">Team &amp; Working Patterns</h2>
           <p className="panel-subtitle">
-            {data.staff.length} staff members • {data.staff.filter((s) => s.isCore).length} core roster •{' '}
+            {data.staff.length} people • {data.staff.filter((s) => s.isCore).length} core team •{' '}
             {data.staff.filter((s) => getBandInfo(s.band).isSenior).length} senior (Band 6+)
           </p>
         </div>
@@ -92,7 +92,7 @@ export function StaffTab({ onOpenStaffModal }: StaffTabProps) {
 
               <div className="muted-box" style={{ padding: '8px 10px' }}>
                 <div style={{ fontWeight: 700, fontSize: 11, color: '#0f172a' }}>
-                  {formatFlexShortSummary(st.flex)} (Max {st.flex.maxConsecutive} consec)
+                  {formatFlexShortSummary(st.flex)} • up to {st.flex.maxConsecutive} in a row
                 </div>
                 {st.flex.note && <div style={{ fontSize: 11, marginTop: 2 }}>{st.flex.note}</div>}
               </div>

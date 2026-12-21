@@ -1,19 +1,23 @@
-import { useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   ArrowLeftRight,
   BarChart3,
   Calendar,
   CalendarCheck,
+  ChevronDown,
   Clock,
   Download,
   FileSpreadsheet,
   Hospital,
+  MoreHorizontal,
   RotateCcw,
+  TriangleAlert,
   Upload,
   Users,
 } from 'lucide-react';
 import { useRoster } from '../context/RosterContext';
 import { exportJsonBackup, exportToExcelWorkbook } from '../lib/exports';
+import { scanCoverageGaps } from '../lib/scheduler';
 import type { TabId } from '../types/roster';
 
 interface HeaderProps {
@@ -22,12 +26,13 @@ interface HeaderProps {
 }
 
 const NAV_TABS: { id: TabId; label: string; icon: typeof Calendar }[] = [
-  { id: 'roster', label: 'Roster Grid', icon: Calendar },
-  { id: 'staff', label: 'Staff & Flex', icon: Users },
+  { id: 'roster', label: 'Roster', icon: Calendar },
+  { id: 'gaps', label: 'Gaps', icon: TriangleAlert },
+  { id: 'staff', label: 'Staff', icon: Users },
   { id: 'swaps', label: 'Swaps & Bank', icon: ArrowLeftRight },
-  { id: 'requests', label: 'Leave & Sickness', icon: CalendarCheck },
-  { id: 'shifts', label: 'Shift Patterns', icon: Clock },
-  { id: 'reports', label: 'Compliance & Audit', icon: BarChart3 },
+  { id: 'requests', label: 'Leave', icon: CalendarCheck },
+  { id: 'shifts', label: 'Shifts', icon: Clock },
+  { id: 'reports', label: 'Reports', icon: BarChart3 },
 ];
 
 export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
@@ -42,6 +47,23 @@ export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
     showToast,
   } = useRoster();
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const moreRef = useRef<HTMLDivElement | null>(null);
+  const [moreOpen, setMoreOpen] = useState(false);
+
+  useEffect(() => {
+    if (!moreOpen) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (moreRef.current && !moreRef.current.contains(e.target as Node)) {
+        setMoreOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', onDocClick);
+    return () => document.removeEventListener('mousedown', onDocClick);
+  }, [moreOpen]);
+  const startWk = uiPrefs.currentBlock * 4;
+  const unresolvedGapCount = scanCoverageGaps(data, startWk, startWk + 3).filter(
+    (g) => !g.accepted
+  ).length;
 
   const handleImportChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -80,7 +102,7 @@ export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
           </div>
           <div>
             <h1>MediRoster</h1>
-            <p>Hospital Shift Planning • WTD Rest &amp; Collision Engine • Cloud Sync</p>
+            <p>Hospital Shift Planning</p>
           </div>
         </div>
 
@@ -95,44 +117,89 @@ export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
             <span>{cloudLabel}</span>
           </button>
 
-          <button
-            type="button"
-            id="btn-export-excel"
-            className="btn btn-header"
-            onClick={() => {
-              exportToExcelWorkbook(data);
-              showToast('Exported multi-sheet Excel workbook', 'success');
-            }}
-          >
-            <FileSpreadsheet size={14} /> Excel
-          </button>
+          <div ref={moreRef} className="popover-anchor">
+            <button
+              type="button"
+              id="btn-header-more"
+              className="btn btn-header"
+              aria-expanded={moreOpen}
+              onClick={() => setMoreOpen((v) => !v)}
+            >
+              <MoreHorizontal size={14} /> More <ChevronDown size={12} />
+            </button>
 
-          <button type="button" id="btn-export-ics" className="btn btn-header" onClick={onOpenIcs}>
-            <Calendar size={14} /> .ICS
-          </button>
-
-          <button
-            type="button"
-            id="btn-export-json"
-            className="btn btn-header"
-            title="Download JSON backup"
-            onClick={() => {
-              exportJsonBackup(data);
-              showToast('Downloaded JSON backup', 'success');
-            }}
-          >
-            <Download size={14} /> Backup
-          </button>
-
-          <button
-            type="button"
-            id="btn-import-json"
-            className="btn btn-header"
-            title="Import JSON backup"
-            onClick={() => fileInputRef.current?.click()}
-          >
-            <Upload size={14} /> Restore
-          </button>
+            {moreOpen && (
+              <div className="popover-menu" style={{ width: 210, right: 0 }}>
+                <button
+                  type="button"
+                  id="btn-export-excel"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    exportToExcelWorkbook(data);
+                    showToast('Exported multi-sheet Excel workbook', 'success');
+                  }}
+                >
+                  <FileSpreadsheet size={14} /> Export Excel
+                </button>
+                <button
+                  type="button"
+                  id="btn-export-ics"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    onOpenIcs();
+                  }}
+                >
+                  <Calendar size={14} /> Export calendar (.ics)
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  id="btn-export-json"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    exportJsonBackup(data);
+                    showToast('Downloaded JSON backup', 'success');
+                  }}
+                >
+                  <Download size={14} /> Download backup
+                </button>
+                <button
+                  type="button"
+                  id="btn-import-json"
+                  className="popover-item"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    fileInputRef.current?.click();
+                  }}
+                >
+                  <Upload size={14} /> Restore backup
+                </button>
+                <div className="popover-divider" />
+                <button
+                  type="button"
+                  id="btn-reset-demo"
+                  className="popover-item danger"
+                  onClick={() => {
+                    setMoreOpen(false);
+                    openConfirm({
+                      title: 'Reset Local Demo Data?',
+                      message: firebaseStatus.connected
+                        ? 'This resets only your local view to default demo data. Your shared cloud workspace will NOT be overwritten unless you explicitly push from Cloud Sync.'
+                        : 'This restores the default hospital team, competencies, and regenerates an 8-week roster.',
+                      confirmLabel: 'Reset Demo',
+                      danger: true,
+                      onConfirm: resetDemoLocal,
+                    });
+                  }}
+                >
+                  <RotateCcw size={14} /> Reset demo data
+                </button>
+              </div>
+            )}
+          </div>
           <input
             ref={fileInputRef}
             type="file"
@@ -140,26 +207,6 @@ export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
             style={{ display: 'none' }}
             onChange={handleImportChange}
           />
-
-          <button
-            type="button"
-            id="btn-reset-demo"
-            className="btn btn-header"
-            title="Reset local view to demo hospital data"
-            onClick={() =>
-              openConfirm({
-                title: 'Reset Local Demo Data?',
-                message: firebaseStatus.connected
-                  ? 'This resets only your local view to default demo data. Your shared cloud workspace will NOT be overwritten unless you explicitly push from Cloud Sync.'
-                  : 'This restores the default hospital team, competencies, and regenerates an 8-week roster.',
-                confirmLabel: 'Reset Demo',
-                danger: true,
-                onConfirm: resetDemoLocal,
-              })
-            }
-          >
-            <RotateCcw size={14} />
-          </button>
         </div>
       </div>
 
@@ -178,6 +225,9 @@ export function Header({ onOpenFirebase, onOpenIcs }: HeaderProps) {
               >
                 <Icon size={15} />
                 {tab.label}
+                {tab.id === 'gaps' && unresolvedGapCount > 0 && (
+                  <span className="nav-badge">{unresolvedGapCount}</span>
+                )}
               </button>
             );
           })}

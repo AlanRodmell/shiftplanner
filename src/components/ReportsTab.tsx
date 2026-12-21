@@ -38,42 +38,42 @@ export function ReportsTab() {
     <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
       <div className="grid-4">
         <div className="kpi-card">
-          <div className="kpi-label">Block {blockIdx + 1} Core Coverage</div>
+          <div className="kpi-label">Days fully covered</div>
           <div className="kpi-value">{report.coveredDays}/28</div>
-          <div className="kpi-sub">{28 - report.coveredDays} day(s) below target</div>
+          <div className="kpi-sub">{28 - report.coveredDays} {28 - report.coveredDays === 1 ? 'day' : 'days'} short</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Hard Collisions / WTD Rest</div>
+          <div className="kpi-label">Rest &amp; clash issues</div>
           <div className="kpi-value" style={{ color: report.hardCount ? '#dc2626' : '#059669' }}>
             {report.hardCount}
           </div>
           <div className="kpi-sub">Min rest {data.coverageRules.minRestHours}h</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Flex / Consecutive Warnings</div>
+          <div className="kpi-label">Flex warnings</div>
           <div className="kpi-value" style={{ color: report.warnCount ? '#d97706' : '#059669' }}>
             {report.warnCount}
           </div>
           <div className="kpi-sub">Soft rule overrides</div>
         </div>
         <div className="kpi-card">
-          <div className="kpi-label">Open Bank Shifts</div>
+          <div className="kpi-label">Open bank shifts</div>
           <div className="kpi-value">{report.openBankCount}</div>
-          <div className="kpi-sub">Unfilled NHSP requests</div>
+          <div className="kpi-sub">Unfilled extra shifts</div>
         </div>
       </div>
 
       <section className="panel">
         <div className="panel-header">
-          <h2 className="panel-title">Block {blockIdx + 1} Collision &amp; WTD Audit Log</h2>
-          {report.issues.length === 0 ? (
-            <span className="pill pill-ok"><ShieldCheck size={13} /> 0 Issues Detected</span>
-          ) : (
-            <span className="pill pill-error"><TriangleAlert size={13} /> {report.issues.length} Issue(s)</span>
+          <h2 className="panel-title">Shift Checks (Block {blockIdx + 1})</h2>
+          {report.issues.length > 0 && (
+            <span className="pill pill-error"><TriangleAlert size={13} /> {report.issues.length} {report.issues.length === 1 ? 'issue' : 'issues'}</span>
           )}
         </div>
         {report.issues.length === 0 ? (
-          <div className="ok-box">Every shift in Block {blockIdx + 1} passes collision, WTD rest, and flex agreement checks.</div>
+          <div className="ok-box" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <ShieldCheck size={14} /> No clashes, rest breaches, or flex warnings in Block {blockIdx + 1}.
+          </div>
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 6, maxHeight: 280, overflowY: 'auto' }}>
             {report.issues.map((iss, idx) => (
@@ -87,7 +87,7 @@ export function ReportsTab() {
       </section>
 
       <section className="panel" style={{ overflowX: 'auto' }}>
-        <h2 className="panel-title" style={{ marginBottom: 10 }}>Staff Hours &amp; WTD Compliance (Block {blockIdx + 1})</h2>
+        <h2 className="panel-title" style={{ marginBottom: 10 }}>Hours Summary (Block {blockIdx + 1})</h2>
         <table className="data-table">
           <thead>
             <tr>
@@ -132,7 +132,7 @@ export function ReportsTab() {
       </section>
 
       <section className="panel">
-        <h2 className="panel-title" style={{ marginBottom: 10 }}>Daily Coverage Matrix (28 Days)</h2>
+        <h2 className="panel-title" style={{ marginBottom: 10 }}>Daily Cover (28 Days)</h2>
         <div className="grid-7">
           {report.days.map(({ dateStr, cov }) => (
             <div
@@ -142,9 +142,9 @@ export function ReportsTab() {
             >
               <div style={{ fontWeight: 700, fontSize: 11 }}>{formatDisplayDate(dateStr)}</div>
               <div style={{ fontSize: 11, marginTop: 2 }}>
-                D: {cov.dayCore}/{cov.reqDayCore} • N: {cov.nightCore}/{cov.reqNightCore}
+                Day {cov.dayCore}/{cov.reqDayCore} • Night {cov.nightCore}/{cov.reqNightCore}
               </div>
-              <div style={{ fontSize: 10, opacity: 0.85 }}>Sen D: {cov.seniorDay}</div>
+              <div style={{ fontSize: 10, opacity: 0.85 }}>Senior day: {cov.seniorDay}</div>
             </div>
           ))}
         </div>

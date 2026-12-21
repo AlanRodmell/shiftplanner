@@ -19,6 +19,7 @@ export const DEFAULT_UI_PREFS: LocalUiPrefs = {
   weekFilter: 'all',
   rosterSort: 'BAND_DESC',
   rosterBandFilter: 'ALL',
+  focusMode: false,
 };
 
 /** Validates and backfills defaults for data from localStorage, JSON backups, or Firestore. */
@@ -95,6 +96,10 @@ export function normalizeRosterData(raw: unknown): RosterData | null {
     swapHistory: Array.isArray(obj.swapHistory)
       ? (obj.swapHistory as RosterData['swapHistory'])
       : [],
+    acceptedGaps:
+      obj.acceptedGaps && typeof obj.acceptedGaps === 'object'
+        ? (obj.acceptedGaps as RosterData['acceptedGaps'])
+        : {},
   };
 }
 

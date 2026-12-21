@@ -33,7 +33,7 @@ export function ShiftsTab() {
       <form className="panel" onSubmit={handleSubmit}>
         <div className="panel-header">
           <h2 className="panel-title">
-            {originalCode ? `Editing Shift: ${originalCode}` : 'Create / Update Shift Pattern'}
+            {originalCode ? `Editing ${originalCode}` : 'Add Shift Type'}
           </h2>
           {originalCode && (
             <button
@@ -72,9 +72,9 @@ export function ShiftsTab() {
           <div>
             <label className="label" htmlFor="sh-cat">Category</label>
             <select id="sh-cat" className="select" style={{ width: '100%' }} value={form.category} onChange={(e) => setForm({ ...form, category: e.target.value as ShiftCategory })}>
-              <option value="DAY">DAY</option>
-              <option value="NIGHT">NIGHT</option>
-              <option value="SUPPORT">SUPPORT</option>
+              <option value="DAY">Day</option>
+              <option value="NIGHT">Night</option>
+              <option value="SUPPORT">Support</option>
             </select>
           </div>
           <div>
@@ -88,7 +88,7 @@ export function ShiftsTab() {
         </div>
         <div style={{ marginTop: 10 }}>
           <button type="submit" className="btn btn-primary">
-            <Plus size={14} /> {originalCode ? 'Update Pattern' : 'Save Pattern'}
+            <Plus size={14} /> {originalCode ? 'Save Changes' : 'Add Shift'}
           </button>
         </div>
       </form>
@@ -141,7 +141,7 @@ export function ShiftsTab() {
       </div>
 
       <div className="panel">
-        <h2 className="panel-title" style={{ marginBottom: 10 }}>Configured Daily Core Coverage Targets</h2>
+        <h2 className="panel-title" style={{ marginBottom: 10 }}>Daily Staffing Targets</h2>
         <div className="grid-7">
           {DAY_ORDER_MON_FIRST.map(({ dow, label }) => {
             const rule = data.coverageRules.perDay[dow] ?? { day: data.coverageRules.minDayCore, night: data.coverageRules.minNightCore };

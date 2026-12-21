@@ -3,6 +3,7 @@ import { addDaysISO, getShiftTimeWindow, parseISODate } from './dates';
 import type {
   BlockIssue,
   CompatibilityResult,
+  CoverageGapPeriod,
   CoverageRules,
   DailyCoverageSummary,
   RosterData,
@@ -92,10 +93,11 @@ export function checkShiftCompatibility(
 
   const req = data.requests[`${staffObj.id}_${dateStr}`];
   if (req) {
+    const urgentPrefix = req.urgent ? '[URGENT RED REQUEST] ' : '';
     conflicts.push({
       type: 'COLLISION',
       severity: 'error',
-      message: `Absence Collision: Logged ${req.type} (${req.reason || 'Protected'})`,
+      message: `${urgentPrefix}Absence Collision: Logged ${req.type} (${req.reason || 'Protected'})`,
     });
   }
 
@@ -376,6 +378,10 @@ export function getVisibleRosterDates(
   const dates: string[] = [];
   if (weekFilter === 'all') {
     for (let i = 0; i < 28; i++) dates.push(addDaysISO(blockStart, i));
+  } else if (weekFilter === '0-1') {
+    for (let i = 0; i < 14; i++) dates.push(addDaysISO(blockStart, i));
+  } else if (weekFilter === '2-3') {
+    for (let i = 14; i < 28; i++) dates.push(addDaysISO(blockStart, i));
   } else {
     const wkOffset = Number(weekFilter) * 7;
     for (let i = 0; i < 7; i++) dates.push(addDaysISO(blockStart, wkOffset + i));
@@ -545,6 +551,90 @@ export function runAutoSuggestWeeks(
   }
 
   return { assignments: working.assignments, shiftsAssignedCount };
+}
+
+export function scanCoverageGaps(
+  data: RosterData,
+  startWeekIdx = 0,
+  endWeekIdx = 11
+): CoverageGapPeriod[] {
+  const gaps: CoverageGapPeriod[] = [];
+  const acceptedMap = data.acceptedGaps ?? {};
+  const dayFallback =
+    data.shifts.find((s) => s.code === 'LD')?.code ??
+    data.shifts.find((s) => s.category === 'DAY')?.code ??
+    'LD';
+  const nightFallback =
+    data.shifts.find((s) => s.code === 'N')?.code ??
+    data.shifts.find((s) => s.category === 'NIGHT')?.code ??
+    'N';
+
+  for (let wk = startWeekIdx; wk <= endWeekIdx; wk++) {
+    const weekStart = addDaysISO(data.horizonStartDate, wk * 7);
+    const blockIdx = Math.floor(wk / 4);
+    for (let d = 0; d < 7; d++) {
+      const dateStr = addDaysISO(weekStart, d);
+      const cov = countDailyCoreCoverage(data, dateStr);
+
+      const dayCoreShortfall = Math.max(0, cov.reqDayCore - cov.dayCore);
+      const seniorDayShortfall = Math.max(0, cov.reqSeniorDay - cov.seniorDay);
+      if (dayCoreShortfall > 0 || seniorDayShortfall > 0) {
+        const gapKey = `${dateStr}_DAY`;
+        const acc = acceptedMap[gapKey];
+        const bankOpenCount = data.openBankShifts.filter(
+          (b) => b.dateStr === dateStr && !b.claimedByStaffId && b.shiftCode === dayFallback
+        ).length;
+        gaps.push({
+          gapKey,
+          dateStr,
+          period: 'DAY',
+          blockIdx,
+          weekIdx: wk,
+          coreHave: cov.dayCore,
+          coreReq: cov.reqDayCore,
+          coreShortfall: dayCoreShortfall,
+          seniorHave: cov.seniorDay,
+          seniorReq: cov.reqSeniorDay,
+          seniorShortfall: seniorDayShortfall,
+          bankShiftCode: dayFallback,
+          bankOpenCount,
+          accepted: Boolean(acc),
+          acceptedAt: acc?.acceptedAt,
+          acceptedNote: acc?.note,
+        });
+      }
+
+      const nightCoreShortfall = Math.max(0, cov.reqNightCore - cov.nightCore);
+      const seniorNightShortfall = Math.max(0, cov.reqSeniorNight - cov.seniorNight);
+      if (nightCoreShortfall > 0 || seniorNightShortfall > 0) {
+        const gapKey = `${dateStr}_NIGHT`;
+        const acc = acceptedMap[gapKey];
+        const bankOpenCount = data.openBankShifts.filter(
+          (b) => b.dateStr === dateStr && !b.claimedByStaffId && b.shiftCode === nightFallback
+        ).length;
+        gaps.push({
+          gapKey,
+          dateStr,
+          period: 'NIGHT',
+          blockIdx,
+          weekIdx: wk,
+          coreHave: cov.nightCore,
+          coreReq: cov.reqNightCore,
+          coreShortfall: nightCoreShortfall,
+          seniorHave: cov.seniorNight,
+          seniorReq: cov.reqSeniorNight,
+          seniorShortfall: seniorNightShortfall,
+          bankShiftCode: nightFallback,
+          bankOpenCount,
+          accepted: Boolean(acc),
+          acceptedAt: acc?.acceptedAt,
+          acceptedNote: acc?.note,
+        });
+      }
+    }
+  }
+
+  return gaps;
 }
 
 export function formatFlexShortSummary(flex: StaffMember['flex']): string {
